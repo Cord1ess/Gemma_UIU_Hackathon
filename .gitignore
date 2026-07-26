@@ -1,0 +1,20 @@
+# secrets
+.env
+*.env
+!.env.example
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+backend/nirnoy.db
+
+# node
+node_modules/
+.svelte-kit/
+build/
+dist/
+
+# os
+Thumbs.db
+.DS_Store

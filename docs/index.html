@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nirnoy — Point-of-Care TB Screening for Rural Bangladesh</title>
+<style>
+:root{color-scheme:light;--page:#f9f9f7;--surface:#fcfcfb;--surface-2:#f0efec;--ink:#0b0b0b;--ink-2:#52514e;--muted:#898781;--border:rgba(11,11,11,.1);--grid:#e1e0d9;--accent:#2a78d6;--good:#0ca30c;--warning:#fab219;--critical:#d03b3b;
+--font:system-ui,-apple-system,"Segoe UI",sans-serif;--bn:"Noto Sans Bengali","Hind Siliguri",var(--font)}
+@media(prefers-color-scheme:dark){:root:where(:not([data-theme=light])){color-scheme:dark;--page:#0d0d0d;--surface:#1a1a19;--surface-2:#262625;--ink:#fff;--ink-2:#c3c2b7;--border:rgba(255,255,255,.1);--grid:#2c2c2a;--accent:#3987e5}}
+:root[data-theme=dark]{color-scheme:dark;--page:#0d0d0d;--surface:#1a1a19;--surface-2:#262625;--ink:#fff;--ink-2:#c3c2b7;--border:rgba(255,255,255,.1);--grid:#2c2c2a;--accent:#3987e5}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font);line-height:1.6}
+.wrap{max-width:940px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:clamp(1.6rem,4vw,2.4rem);line-height:1.15;margin:0 0 8px}
+h2{font-size:1.15rem;margin:40px 0 12px;padding-top:20px;border-top:1px solid var(--border)}
+h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:1.05rem;color:var(--ink-2)}
+.bn{font-family:var(--bn)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:18px;margin:16px 0}
+.fig{margin:20px 0}
+.fig figcaption{font-size:.8rem;color:var(--muted);margin-top:8px}
+svg{max-width:100%;height:auto;display:block}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:20px 0}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px}
+.stat b{display:block;font-size:1.9rem;line-height:1.1}
+.stat span{font-size:.8rem;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.875rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font-weight:600}
+code{background:var(--surface-2);padding:1px 5px;border-radius:4px;font-size:.9em}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;border:1px solid var(--border);border-left:3px solid var(--c);background:var(--surface);padding:3px 9px;border-radius:6px}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--border);font-size:.8rem;color:var(--muted)}
+.toggle{position:fixed;top:12px;right:12px;background:var(--surface);border:1px solid var(--border);border-radius:6px;width:40px;height:40px;color:var(--ink-2);cursor:pointer}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<button class="toggle" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'">◐</button>
+<div class="wrap">
+
+<h1><span class="bn">নির্ণয়</span> · Nirnoy</h1>
+<p class="lead">Point-of-care tuberculosis screening triage for rural Bangladesh. A chest X-ray goes in; a Bangla referral decision comes out — on a clinic laptop, without internet.</p>
+<p><span class="pill" style="--c:var(--critical)">Screening support — not a diagnosis</span></p>
+
+<h2>The problem</h2>
+<div class="stats">
+  <div class="stat"><b>3.6%</b><span>of the world's TB burden is Bangladesh's</span></div>
+  <div class="stat"><b>221</b><span>incidence per 100,000 — 225 in 2015</span></div>
+  <div class="stat"><b>44,000</b><span>TB deaths in 2023</span></div>
+  <div class="stat"><b>0</b><span>radiologists in a typical upazila clinic</span></div>
+</div>
+<p>The bottleneck is not equipment. Rural clinics have X-ray machines. They do not have anyone trained to read the films, and confirmatory GeneXpert testing is rationed — so someone must decide who gets tested. Today that decision is made by whoever is standing there.</p>
+
+<!-- FIG 1 -->
+<figure class="fig">
+<h3>Figure 1 — Architecture</h3>
+<svg viewBox="0 0 900 300" role="img" aria-label="Three readers feed one Gemma synthesis step">
+<style>.b{fill:var(--surface);stroke:var(--border);stroke-width:1}.t{fill:var(--ink);font:13px var(--font)}.s{fill:var(--muted);font:11px var(--font)}.ar{stroke:var(--muted);stroke-width:1.5;fill:none}.hi{fill:var(--accent);opacity:.12}</style>
+<rect x="20" y="20" width="150" height="52" rx="6" class="b"/><text x="34" y="42" class="t">Chest X-ray</text><text x="34" y="60" class="s">uploaded / camera</text>
+<rect x="220" y="8" width="180" height="70" rx="6" class="b"/><text x="234" y="30" class="t">Reader A</text><text x="234" y="48" class="s">TorchXRayVision</text><text x="234" y="64" class="s">18 findings · no TB label</text>
+<rect x="220" y="94" width="180" height="70" rx="6" class="b"/><text x="234" y="116" class="t">Reader B</text><text x="234" y="134" class="s">Gemma vision</text><text x="234" y="150" class="s">independent read</text>
+<rect x="220" y="180" width="180" height="70" rx="6" class="b"/><text x="234" y="202" class="t">Reader C</text><text x="234" y="220" class="s">Patient record</text><text x="234" y="236" class="s">a classifier cannot read this</text>
+<rect x="455" y="94" width="190" height="70" rx="6" class="b"/><rect x="455" y="94" width="190" height="70" rx="6" class="hi"/><text x="469" y="120" class="t">GEMMA SYNTHESIS</text><text x="469" y="140" class="s">reasons across all three</text><text x="469" y="156" class="s">→ triage JSON</text>
+<rect x="700" y="66" width="180" height="126" rx="6" class="b"/><text x="714" y="90" class="t">Output</text><text x="714" y="112" class="s">triage band</text><text x="714" y="130" class="s">differential</text><text x="714" y="148" class="s">reader concordance</text><text x="714" y="166" class="s">record modifiers</text><text x="714" y="184" class="s">Bangla referral slip</text>
+<path d="M170 46 H200 V43 H218" class="ar"/><path d="M170 46 H200 V129 H218" class="ar"/><path d="M170 46 H200 V215 H218" class="ar"/>
+<path d="M400 43 H428 V129 H453" class="ar"/><path d="M400 129 H453" class="ar"/><path d="M400 215 H428 V129 H453" class="ar"/>
+<path d="M645 129 H698" class="ar"/>
+</svg>
+<figcaption>Reader A reports findings, never diagnoses — it has no tuberculosis label. The gap between measurement and meaning is where Gemma works.</figcaption>
+</figure>
+
+<h2>Why this needs an open model</h2>
+<table>
+<tr><th>Requirement</th><th>Why a hosted frontier API fails</th></tr>
+<tr><td>Works during load-shedding</td><td>An API call in the diagnostic path means no diagnosis when the line is down</td></tr>
+<tr><td>Films never leave the clinic</td><td>Uploading identifiable medical imagery is a consent problem, not a latency one</td></tr>
+<tr><td>Zero marginal cost</td><td>A per-token bill scales with patients screened — backwards for public-health screening</td></tr>
+<tr><td>Runs on owned hardware</td><td>4B parameters on a used laptop, not a GPU cluster</td></tr>
+</table>
+<p>And a second argument: <strong>a classifier cannot read a medical record.</strong> Remove Gemma and you do not lose the prose — you lose the patient.</p>
+
+<!-- FIG 2 -->
+<figure class="fig">
+<h3>Figure 2 — The reversal: identical pixels, opposite decision</h3>
+<svg viewBox="0 0 900 200" role="img" aria-label="Same film with and without patient record produces different triage bands">
+<style>.bx{fill:var(--surface);stroke:var(--border)}.t2{fill:var(--ink);font:13px var(--font)}.s2{fill:var(--muted);font:11px var(--font)}</style>
+<rect x="20" y="20" width="400" height="160" rx="8" class="bx"/>
+<text x="40" y="46" class="s2">SCENARIO 1 — imaging only</text>
+<text x="40" y="72" class="t2">Upper-lobe fibrosis, volume loss</text>
+<text x="40" y="94" class="s2">Reader A: Fibrosis 0.68 · Lung Opacity 0.54</text>
+<text x="40" y="116" class="s2">Record: none</text>
+<rect x="40" y="132" width="180" height="32" rx="6" fill="var(--critical)" opacity=".12"/><rect x="40" y="132" width="4" height="32" fill="var(--critical)"/>
+<text x="56" y="153" class="t2">▲ REFER NOW</text>
+<rect x="480" y="20" width="400" height="160" rx="8" class="bx"/>
+<text x="500" y="46" class="s2">SCENARIO 2 — same film + record</text>
+<text x="500" y="72" class="t2">Upper-lobe fibrosis, volume loss</text>
+<text x="500" y="94" class="s2">Reader A: Fibrosis 0.68 · Lung Opacity 0.54</text>
+<text x="500" y="116" class="s2">Record: TB treated 2019, course completed</text>
+<rect x="500" y="132" width="180" height="32" rx="6" fill="var(--good)" opacity=".12"/><rect x="500" y="132" width="4" height="32" fill="var(--good)"/>
+<text x="516" y="153" class="t2">○ LOW CONCERN</text>
+<path d="M430 100 H470" stroke="var(--muted)" stroke-width="1.5" fill="none"/>
+</svg>
+<figcaption>Post-treatment scarring, not active disease. The record is the difference — and only a reasoning model can use it.</figcaption>
+</figure>
+
+<h2>Triage bands — never a numeric score</h2>
+<p>No system can justify why a patient is 73 rather than 68. False precision in a clinical tool is a defect.</p>
+<figure class="fig">
+<h3>Figure 3 — Output bands</h3>
+<p>
+<span class="pill" style="--c:var(--critical)">▲ REFER NOW — sputum GeneXpert today</span>
+<span class="pill" style="--c:var(--warning)">● REVIEW — clinician review</span>
+<span class="pill" style="--c:var(--good)">○ LOW CONCERN — routine care</span>
+<span class="pill" style="--c:var(--muted)">— INSUFFICIENT — repeat the X-ray</span>
+</p>
+<figcaption>Shape and text carry the meaning; colour only confirms. The slip prints legibly on a mono laser printer. The abstention band is not padding — a tool that cannot say "I can't read this" produces confident nonsense on a bad film.</figcaption>
+</figure>
+
+<!-- FIG 4 -->
+<figure class="fig">
+<h3>Figure 4 — Live pipeline feedback</h3>
+<svg viewBox="0 0 900 190" role="img" aria-label="Five pipeline stages with elapsed times">
+<style>.r{fill:var(--surface-2)}.d{fill:var(--good);font:14px var(--font)}.a{fill:var(--accent);font:14px var(--font)}.p{fill:var(--muted);font:14px var(--font)}.l{fill:var(--ink);font:13px var(--font)}.tm{fill:var(--muted);font:12px var(--font)}</style>
+<rect x="20" y="14" width="860" height="162" rx="8" class="r"/>
+<text x="44" y="46" class="d">✓</text><text x="72" y="46" class="l">Image received</text><text x="840" y="46" class="tm" text-anchor="end">0.1s</text>
+<text x="44" y="76" class="d">✓</text><text x="72" y="76" class="l">Reader A — radiological findings</text><text x="840" y="76" class="tm" text-anchor="end">1.3s</text>
+<text x="44" y="106" class="a">●</text><text x="72" y="106" class="l">Reader B — Gemma reading the film</text><text x="840" y="106" class="tm" text-anchor="end">14s…</text>
+<text x="44" y="136" class="p">○</text><text x="72" y="136" class="p">Applying patient record</text>
+<text x="44" y="166" class="p">○</text><text x="72" y="166" class="p">Clinical synthesis</text>
+</svg>
+<figcaption>Inference takes 20–40s on CPU. Rather than a spinner, the app narrates the real pipeline with real elapsed times — which also makes the dual-reader architecture visible while it runs. No fake progress bars.</figcaption>
+</figure>
+
+<!-- FIG 5 -->
+<figure class="fig">
+<h3>Figure 5 — Reader A validation (Indiana chest X-ray collection)</h3>
+<svg viewBox="0 0 900 220" role="img" aria-label="Reader A top finding scores on labelled sample films">
+<style>.g{stroke:var(--grid);stroke-width:1}.bar{fill:var(--accent)}.dim{fill:var(--muted)}.lb{fill:var(--ink-2);font:12px var(--font)}.vv{fill:var(--ink-2);font:12px var(--font)}</style>
+<line x1="240" y1="18" x2="240" y2="196" class="g"/><line x1="440" y1="18" x2="440" y2="196" class="g"/><line x1="640" y1="18" x2="640" y2="196" class="g"/><line x1="840" y1="18" x2="840" y2="196" class="g"/>
+<text x="230" y="34" class="lb" text-anchor="end">effusion_2 → Effusion</text><rect x="240" y="24" width="582" height="12" rx="4" class="bar"/><text x="834" y="34" class="vv">0.97</text>
+<text x="230" y="64" class="lb" text-anchor="end">nodule_1 → Nodule</text><rect x="240" y="54" width="534" height="12" rx="4" class="bar"/><text x="786" y="64" class="vv">0.89</text>
+<text x="230" y="94" class="lb" text-anchor="end">fibrosis_2 → Lung Opacity</text><rect x="240" y="84" width="432" height="12" rx="4" class="bar"/><text x="684" y="94" class="vv">0.72</text>
+<text x="230" y="124" class="lb" text-anchor="end">effusion_1 → Effusion</text><rect x="240" y="114" width="408" height="12" rx="4" class="bar"/><text x="660" y="124" class="vv">0.68</text>
+<text x="230" y="154" class="lb" text-anchor="end">normal_1 → highest of 18</text><rect x="240" y="144" width="162" height="12" rx="4" class="dim"/><text x="414" y="154" class="vv">0.27</text>
+<text x="230" y="184" class="lb" text-anchor="end">normal_2 → highest of 18</text><rect x="240" y="174" width="138" height="12" rx="4" class="dim"/><text x="390" y="184" class="vv">0.23</text>
+</svg>
+<figcaption>Labels match findings; normal films top out at 0.23–0.27. Reader A discriminates on films matching its training distribution. Blue = abnormal finding, grey = normal film.</figcaption>
+</figure>
+
+<!-- FIG 6 -->
+<figure class="fig">
+<h3>Figure 6 — Where Reader A fails, and why that argues for the architecture</h3>
+<svg viewBox="0 0 900 150" role="img" aria-label="Cross-dataset domain shift shows no separation">
+<style>.g2{stroke:var(--grid)}.n{fill:var(--muted)}.tb{fill:var(--critical)}.lb2{fill:var(--ink-2);font:12px var(--font)}</style>
+<line x1="200" y1="16" x2="200" y2="120" class="g2"/><line x1="500" y1="16" x2="500" y2="120" class="g2"/><line x1="800" y1="16" x2="800" y2="120" class="g2"/>
+<text x="190" y="46" class="lb2" text-anchor="end">Normal set (n=10)</text><rect x="200" y="36" width="256" height="14" rx="4" class="n"/><text x="466" y="47" class="lb2">mean 0.426</text>
+<text x="190" y="86" class="lb2" text-anchor="end">TB set (n=10)</text><rect x="200" y="76" width="225" height="14" rx="4" class="tb"/><text x="435" y="87" class="lb2">mean 0.375</text>
+<text x="200" y="132" class="lb2">Separation −0.051 — the wrong direction. Histogram equalisation and CLAHE both failed to rescue it.</text>
+</svg>
+<figcaption>Cross-dataset domain shift: the two classes came from different sources (mode L, mean ~150 vs RGB, mean ~110). We report this rather than hide it — and it is exactly why the system does not rely on a classifier alone. Reader A is an instrument, not a TB detector.</figcaption>
+</figure>
+
+<h2>Prompt engineering — the part that does the work</h2>
+<p>The highest-value text in the project is the <code>RECORD RULES</code> block in the synthesis prompt. It is what a classifier structurally cannot do:</p>
+<div class="card">
+<p style="font-family:ui-monospace,monospace;font-size:.8rem;white-space:pre-wrap;margin:0">RECORD RULES — history can and must override imaging:
+- Prior completed TB treatment + fibrosis + NO active symptoms
+  → post-treatment SCARRING, not active disease. DOWNGRADE.
+- Prior TB treatment + active symptoms → relapse risk.
+  Suspect MDR-TB, recommend rifampicin-resistance testing.
+- Diabetes → ~3× TB risk. UPGRADE.
+- HIV positive → major multiplier, atypical presentations. UPGRADE.
+- Antibiotics completed without improvement → argues against
+  bacterial pneumonia. UPGRADE toward TB.</p>
+</div>
+<p>Two further prompt decisions matter: explicit permission to <strong>abstain</strong> (without it the model always answers), and requiring the model to <strong>name which record items changed its conclusion</strong> — which becomes the "record factors" list in the UI and makes the reasoning auditable.</p>
+
+<!-- FIG 7 -->
+<figure class="fig">
+<h3>Figure 7 — Roadmap: chest X-ray is modality #1</h3>
+<svg viewBox="0 0 900 160" role="img" aria-label="Platform roadmap of diagnostic modalities">
+<style>.on{fill:var(--accent);opacity:.14}.off{fill:var(--surface-2)}.bd{stroke:var(--border);fill:none}.tx{fill:var(--ink);font:12px var(--font)}.sx{fill:var(--muted);font:10.5px var(--font)}</style>
+<rect x="14" y="20" width="200" height="56" rx="6" class="on"/><rect x="14" y="20" width="200" height="56" rx="6" class="bd"/><text x="28" y="44" class="tx">Chest X-ray → TB</text><text x="28" y="62" class="sx">shipped</text>
+<rect x="234" y="20" width="200" height="56" rx="6" class="off"/><rect x="234" y="20" width="200" height="56" rx="6" class="bd"/><text x="248" y="44" class="tx">CBC report → Dengue</text><text x="248" y="62" class="sx">102,562 cases in 2025</text>
+<rect x="454" y="20" width="200" height="56" rx="6" class="off"/><rect x="454" y="20" width="200" height="56" rx="6" class="bd"/><text x="468" y="44" class="tx">Sputum smear → AFB</text><text x="468" y="62" class="sx">closes the TB loop</text>
+<rect x="674" y="20" width="210" height="56" rx="6" class="off"/><rect x="674" y="20" width="210" height="56" rx="6" class="bd"/><text x="688" y="44" class="tx">Blood smear → Malaria</text><text x="688" y="62" class="sx">Chittagong Hill Tracts</text>
+<rect x="14" y="90" width="200" height="56" rx="6" class="off"/><rect x="14" y="90" width="200" height="56" rx="6" class="bd"/><text x="28" y="114" class="tx">Skin → Arsenicosis</text><text x="28" y="132" class="sx">~20M exposed</text>
+<rect x="234" y="90" width="200" height="56" rx="6" class="off"/><rect x="234" y="90" width="200" height="56" rx="6" class="bd"/><text x="248" y="114" class="tx">Fundus → Retinopathy</text><text x="248" y="132" class="sx">preventable blindness</text>
+<rect x="454" y="90" width="430" height="56" rx="6" class="off"/><rect x="454" y="90" width="430" height="56" rx="6" class="bd"/><text x="468" y="114" class="tx">Adding a modality = one registry entry</text><text x="468" y="132" class="sx">no changes to the UI, router, or schema — the architecture is the contribution</text>
+</svg>
+<figcaption>Modalities are a plug-in contract: an input type, an optional specialist model, a synthesis prompt, a referral pathway.</figcaption>
+</figure>
+
+<h2>Limitations</h2>
+<p>Stated first, not last. <strong>Not clinical-grade</strong> — Google states this of MedGemma directly and it is true here. <strong>Not validated on Bangladeshi films</strong> — the DenseNet is trained on NIH, CheXpert and MIMIC data, and Figure 6 shows what cross-dataset shift does. <strong>Screening only</strong> — no output of this system confirms tuberculosis; confirmation is bacteriological.</p>
+
+<h2>Stack</h2>
+<table>
+<tr><th>Layer</th><th>Choice</th></tr>
+<tr><td>Frontend</td><td>SvelteKit static · zero runtime dependencies · plain CSS · Bangla-first bilingual · light/dark</td></tr>
+<tr><td>Backend</td><td>FastAPI · NDJSON streaming for live pipeline stages</td></tr>
+<tr><td>Database</td><td>SQLite — one file, <strong>no patient names</strong>, clinic reference only</td></tr>
+<tr><td>Reader A</td><td>TorchXRayVision <code>densenet121-res224-all</code></td></tr>
+<tr><td>Gemma</td><td>Switchable provider — local Ollama or hosted API, per-reader model config</td></tr>
+</table>
+
+<footer>
+<p>Nirnoy · নির্ণয় — "determination". Built for Build with Gemma @Bangladesh Hybrid Hackathon '26.</p>
+<p>Screening support, not a diagnosis. Confirmation requires bacteriological testing.</p>
+</footer>
+</div>
+</body>
+</html>
