@@ -6,6 +6,7 @@ Run:  uvicorn main:app --reload --port 8000   (from backend/)
 import io
 import json
 import time
+import traceback
 
 from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,6 +14,7 @@ from fastapi.responses import StreamingResponse
 from PIL import Image
 
 import db
+import fallback
 import gemma
 import prompts
 from specialists import txrv
@@ -63,13 +65,26 @@ async def api_screen(
     pat = json.loads(patient)
 
     def run():
+        """Outer guard: no exception may kill the stream. The clinician always
+        gets a rendered result, even if every model call fails."""
+        try:
+            yield from _pipeline()
+        except Exception as e:
+            traceback.print_exc()
+            yield json.dumps({"result": fallback.build(
+                {}, sym, rec, "", f"{type(e).__name__}: {e}")}) + "\n"
+
+    def _pipeline():
         t0 = time.time()
         yield _stage("received", "done", (time.time() - t0) * 1000)
 
         try:
             pil = Image.open(io.BytesIO(raw))
-        except Exception:
-            yield json.dumps({"error": "Could not read that image file."}) + "\n"
+            pil.load()
+        except Exception as e:
+            yield _stage("received", "failed", 0, "unreadable image")
+            yield json.dumps({"result": fallback.build(
+                {}, sym, rec, "", f"Unreadable image: {e}")}) + "\n"
             return
 
         # Reader A
@@ -83,17 +98,17 @@ async def api_screen(
         else:
             yield _stage("readerA", "done", (time.time() - t) * 1000)
 
-        # Reader B
+        # Reader B — degrades to Reader A only rather than dying
         yield _stage("readerB", "active")
         t = time.time()
         mime = image.content_type or "image/png"
+        visual = ""
         try:
             visual = gemma.visual_read(prompts.VISION_PROMPT, raw, mime)
         except Exception as e:
             yield _stage("readerB", "failed", (time.time() - t) * 1000, str(e)[:120])
-            yield json.dumps({"error": f"Gemma unreachable: {e}"}) + "\n"
-            return
-        yield _stage("readerB", "done", (time.time() - t) * 1000)
+        else:
+            yield _stage("readerB", "done", (time.time() - t) * 1000)
 
         # Record
         yield _stage("record", "active")
@@ -111,21 +126,33 @@ async def api_screen(
             symptoms=sym_txt,
             medical_record=rec_txt,
         )
-        try:
-            result = gemma.synthesise(prompt)
+        result, err = None, None
+        for attempt in range(2):
+            p = prompt if attempt == 0 else prompt + (
+                "\n\nCRITICAL: Output the JSON object ONLY. No preamble, no "
+                "restatement of the task, no explanation. Start with { and end with }."
+            )
+            try:
+                result = gemma.synthesise(p)
+                break
+            except Exception as e:
+                err = e
+
+        if result is None:
+            # Never leave the clinician with nothing — deterministic triage.
+            yield _stage("synthesis", "failed", (time.time() - t) * 1000, "using rule-based fallback")
+            result = fallback.build(findings, sym, rec, visual, str(err)[:160])
+        else:
+            yield _stage("synthesis", "done", (time.time() - t) * 1000)
+
+        result = _sanitise(result, findings, visual)
+
+        try:  # a DB failure must never cost the clinician their result
+            pid = db.create_patient(pat) if any(pat.values()) else None
+            result["screening_id"] = db.save_screening(pid, result, sym, rec)
+            result["patient_id"] = pid
         except Exception as e:
-            yield _stage("synthesis", "failed", (time.time() - t) * 1000, str(e)[:120])
-            yield json.dumps({"error": str(e)}) + "\n"
-            return
-        yield _stage("synthesis", "done", (time.time() - t) * 1000)
-
-        result["specialist_raw"] = findings
-        result["gemma_visual_read"] = visual
-        result.setdefault("band", "INSUFFICIENT")
-
-        pid = db.create_patient(pat) if any(pat.values()) else None
-        result["screening_id"] = db.save_screening(pid, result, sym, rec)
-        result["patient_id"] = pid
+            result["save_error"] = str(e)[:160]
 
         yield json.dumps({"result": result}) + "\n"
 
@@ -134,6 +161,66 @@ async def api_screen(
 
 def _checked(d: dict) -> str:
     return ", ".join(k.replace("_", " ") for k, v in d.items() if v)
+
+
+VALID_BANDS = {"REFER_NOW", "REVIEW", "LOW_CONCERN", "INSUFFICIENT"}
+VALID_CONC = {"HIGH", "MODERATE", "DISCORDANT", "N/A"}
+VALID_LIKE = {"LIKELY", "POSSIBLE", "UNLIKELY"}
+
+
+def _sanitise(r: dict, findings: dict, visual: str) -> dict:
+    """The model returns free-form JSON. Coerce every field the UI reads so a
+    malformed value degrades to something renderable instead of a blank panel."""
+    if not isinstance(r, dict):
+        r = {}
+
+    band = str(r.get("band", "")).upper().replace(" ", "_").replace("-", "_")
+    r["band"] = band if band in VALID_BANDS else "INSUFFICIENT"
+
+    conc = str(r.get("concordance", "N/A")).upper()
+    r["concordance"] = conc if conc in VALID_CONC else "N/A"
+
+    for k in ("headline_en", "headline_bn", "reasoning_en", "reasoning_bn", "next_test"):
+        v = r.get(k)
+        r[k] = v.strip() if isinstance(v, str) else ""
+
+    if not r["reasoning_en"] and not r["reasoning_bn"]:
+        r["reasoning_en"] = "The model did not return reasoning text for this screening."
+
+    if not r["next_test"]:
+        r["next_test"] = {
+            "REFER_NOW": "Sputum GeneXpert MTB/RIF — today",
+            "REVIEW": "Clinician review",
+            "LOW_CONCERN": "Routine care",
+            "INSUFFICIENT": "Repeat the chest X-ray",
+        }[r["band"]]
+
+    kf = r.get("key_findings")
+    r["key_findings"] = [str(x) for x in kf if x] if isinstance(kf, list) else []
+
+    mods = r.get("record_modifiers")
+    r["record_modifiers"] = [str(x) for x in mods if x] if isinstance(mods, list) else []
+
+    diff = r.get("differential")
+    clean = []
+    if isinstance(diff, list):
+        for d in diff:
+            if not isinstance(d, dict):
+                continue
+            cond = str(d.get("condition", "")).strip()
+            if not cond:
+                continue
+            lk = str(d.get("likelihood", "")).upper()
+            clean.append({
+                "condition": cond,
+                "likelihood": lk if lk in VALID_LIKE else "POSSIBLE",
+                "rationale": str(d.get("rationale", "") or ""),
+            })
+    r["differential"] = clean
+
+    r["specialist_raw"] = findings if isinstance(findings, dict) else {}
+    r["gemma_visual_read"] = visual or ""
+    return r
 
 
 @app.get("/api/patients")

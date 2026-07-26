@@ -42,6 +42,9 @@ _DEFAULTS = {
     "openrouter": ("google/gemma-3-12b-it", "google/gemma-3-12b-it"),
     "ollama": ("medgemma-4b", "gemma3:4b"),
 }
+# Separate key for synthesis: independent quota from the vision call.
+SYNTH_API_KEY = os.environ.get("NIRNOY_SYNTH_API_KEY") or API_KEY
+
 _dv, _ds = _DEFAULTS.get(PROVIDER, _DEFAULTS["google"])
 VISION_MODEL = os.environ.get("NIRNOY_VISION_MODEL", _dv)
 SYNTH_MODEL = os.environ.get("NIRNOY_SYNTH_MODEL", _ds)
@@ -57,35 +60,55 @@ OPENROUTER_BASE = "https://openrouter.ai/api/v1"
 # ---------------------------------------------------------------- providers
 
 
-def _google(model: str, prompt: str, image: bytes | None, mime: str) -> str:
+def _google(model: str, prompt: str, image: bytes | None, mime: str, key: str = "",
+            json_mode: bool = False) -> str:
     import httpx
+
+    key = key or API_KEY
 
     parts: list[dict] = [{"text": prompt}]
     if image:
         parts.append(
             {"inline_data": {"mime_type": mime, "data": base64.b64encode(image).decode()}}
         )
-    body = {
-        "contents": [{"role": "user", "parts": parts}],
-        "generationConfig": {"temperature": TEMPERATURE, "maxOutputTokens": MAX_TOKENS},
-    }
-    r = httpx.post(
-        f"{GOOGLE_BASE}/models/{model}:generateContent",
-        params={"key": API_KEY},
-        json=body,
-        timeout=TIMEOUT,
-    )
+    cfg = {"temperature": TEMPERATURE, "maxOutputTokens": MAX_TOKENS}
+    if json_mode:
+        # Native structured output — far more reliable than instructing the
+        # model to "return only JSON", which it ignored and restated the prompt.
+        cfg["responseMimeType"] = "application/json"
+    body = {"contents": [{"role": "user", "parts": parts}], "generationConfig": cfg}
+    last = None
+    for attempt in range(3):  # transient disconnects are common on this endpoint
+        try:
+            r = httpx.post(
+                f"{GOOGLE_BASE}/models/{model}:generateContent",
+                params={"key": key},
+                json=body,
+                timeout=TIMEOUT,
+            )
+            break
+        except (httpx.TransportError, httpx.TimeoutException) as e:
+            last = e
+    else:
+        raise RuntimeError(f"Google API unreachable after 3 tries: {last}")
+
     if r.status_code != 200:
         raise RuntimeError(f"Google API {r.status_code}: {r.text[:300]}")
     data = r.json()
     try:
-        return "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
+        parts = data["candidates"][0]["content"]["parts"]
     except (KeyError, IndexError):
         raise RuntimeError(f"Unexpected Google response: {json.dumps(data)[:300]}")
+    # Gemma 4 emits reasoning as parts flagged thought=true. Concatenating them
+    # would put chain-of-thought into the visual read and break JSON parsing.
+    answer = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+    return answer or "".join(p.get("text", "") for p in parts)
 
 
-def _openrouter(model: str, prompt: str, image: bytes | None, mime: str) -> str:
+def _openrouter(model: str, prompt: str, image: bytes | None, mime: str, key: str = "") -> str:
     import httpx
+
+    key = key or API_KEY
 
     content: list[dict] = [{"type": "text", "text": prompt}]
     if image:
@@ -93,7 +116,7 @@ def _openrouter(model: str, prompt: str, image: bytes | None, mime: str) -> str:
         content.append({"type": "image_url", "image_url": {"url": url}})
     r = httpx.post(
         f"{OPENROUTER_BASE}/chat/completions",
-        headers={"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"},
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
         json={
             "model": model,
             "messages": [{"role": "user", "content": content}],
@@ -107,7 +130,7 @@ def _openrouter(model: str, prompt: str, image: bytes | None, mime: str) -> str:
     return r.json()["choices"][0]["message"]["content"]
 
 
-def _ollama(model: str, prompt: str, image: bytes | None, mime: str) -> str:
+def _ollama(model: str, prompt: str, image: bytes | None, mime: str, key: str = "") -> str:
     import ollama
 
     msg: dict = {"role": "user", "content": prompt}
@@ -125,24 +148,29 @@ def _ollama(model: str, prompt: str, image: bytes | None, mime: str) -> str:
 _CALL = {"google": _google, "openrouter": _openrouter, "ollama": _ollama}
 
 
-def _chat(model: str, prompt: str, image: bytes | None = None, mime: str = "image/png") -> str:
+def _chat(model: str, prompt: str, image: bytes | None = None, mime: str = "image/png",
+          key: str | None = None, json_mode: bool = False) -> str:
     fn = _CALL.get(PROVIDER)
     if fn is None:
         raise RuntimeError(f"Unknown NIRNOY_PROVIDER '{PROVIDER}'")
-    if PROVIDER in ("google", "openrouter") and not API_KEY:
+    if PROVIDER in ("google", "openrouter") and not (key or API_KEY):
         raise RuntimeError("No API key. Set NIRNOY_API_KEY.")
-    return fn(model, prompt, image, mime)
+    if PROVIDER == "google":
+        return fn(model, prompt, image, mime, key or API_KEY, json_mode)
+    return fn(model, prompt, image, mime, key or API_KEY)
 
 
 # ---------------------------------------------------------------- public API
 
 
 def visual_read(prompt: str, image_bytes: bytes, mime: str = "image/png") -> str:
-    return _chat(VISION_MODEL, prompt, image_bytes, mime).strip()
+    return _chat(VISION_MODEL, prompt, image_bytes, mime, key=API_KEY).strip()
 
 
 def synthesise(prompt: str) -> dict:
-    return _parse_json(_chat(SYNTH_MODEL, prompt))
+    """Uses its own key when one is configured — separate quota from the vision
+    call, so a rate limit on one does not take out the other."""
+    return _parse_json(_chat(SYNTH_MODEL, prompt, key=SYNTH_API_KEY, json_mode=True))
 
 
 def available() -> tuple[bool, str]:

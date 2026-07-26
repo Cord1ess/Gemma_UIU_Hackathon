@@ -56,6 +56,8 @@
   "band.INSUFFICIENT": "Not enough information",
 
   "result.empty": "Upload a chest X-ray and run the screening. The result appears here.",
+  "degraded.title": "Rule-based result — Gemma synthesis unavailable",
+  "degraded.body": "This band was computed directly from the automated findings and the patient record. Treat it as more conservative and less nuanced than a full reading.",
   "reader.a": "Reader A — automated findings (DenseNet)",
   "reader.b": "Reader B — Gemma's independent read",
   "reader.a.none": "Automated reader unavailable — Gemma read the film alone.",

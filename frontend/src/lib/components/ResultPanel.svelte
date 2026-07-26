@@ -18,6 +18,13 @@
   <div class="result">
     <BandBadge band={result.band} />
 
+    {#if result.degraded}
+      <p class="degraded">
+        <strong>{$t('degraded.title')}</strong>
+        {$t('degraded.body')}
+      </p>
+    {/if}
+
     {#if result.concordance && result.concordance !== 'N/A'}
       <p class="concordance" class:warn={result.concordance === 'DISCORDANT'}>
         <strong>{$t('result.concordance')}:</strong>
@@ -111,6 +118,17 @@
   }
   .concordance.warn {
     color: var(--critical);
+  }
+  .degraded {
+    margin: 0;
+    padding: var(--s3);
+    border: 1px solid var(--warning);
+    border-radius: var(--r-md);
+    background: color-mix(in oklab, var(--warning) 10%, var(--surface));
+    font-size: 0.875rem;
+  }
+  .degraded strong {
+    display: block;
   }
   .readers {
     display: flex;

@@ -12,7 +12,36 @@ about the patient. Cover, in two or three sentences:
 If the image is not a chest X-ray, or is too poor to read, say so plainly."""
 
 
-SYNTHESIS_PROMPT = """You are a clinical decision-support assistant for a rural health clinic in
+# COMPACT prompt. The long version (kept below) made the model summarise the
+# task instead of answering it. Short + imperative + schema-last works.
+SYNTHESIS_PROMPT = """Fill in this JSON for a TB screening triage in rural Bangladesh (TB incidence
+221/100k). Chest X-ray is a triage test; confirmation is sputum GeneXpert.
+
+Automated findings: {specialist_findings}
+Visual read: {gemma_visual_read}
+Symptoms: {symptoms}
+Record: {medical_record}
+
+Rules:
+- Prior TB treated + no active symptoms = scarring, downgrade to LOW_CONCERN
+- Prior TB + active symptoms = relapse, suspect MDR-TB
+- Diabetes / HIV / household contact / antibiotics-no-improvement = upgrade
+- Smoker or age>60 = widen to malignancy, prefer REVIEW
+- Unreadable film or no history = INSUFFICIENT
+- Readers disagree = concordance DISCORDANT and downgrade toward REVIEW
+
+Output this JSON object and nothing else:
+{{"band":"REFER_NOW|REVIEW|LOW_CONCERN|INSUFFICIENT",
+"reasoning_en":"2 sentences, plain English",
+"reasoning_bn":"same in simple Bangla, no English words",
+"key_findings":["finding","finding"],
+"concordance":"HIGH|MODERATE|DISCORDANT",
+"next_test":"the test to order",
+"differential":[{{"condition":"name","likelihood":"LIKELY|POSSIBLE|UNLIKELY","rationale":"short"}}],
+"record_modifiers":["which history item changed the decision and how"]}}"""
+
+
+SYNTHESIS_PROMPT_LONG = """You are a clinical decision-support assistant for a rural health clinic in
 Bangladesh with no radiologist on site. You provide SCREENING TRIAGE, never a
 diagnosis.
 
@@ -69,6 +98,12 @@ TASK:
 8. Write reasoning in English, then in clear Bangla for a technician with no
    radiology training. Plain words. No jargon. No transliterated English terms
    where a Bangla word exists.
+
+OUTPUT FORMAT — this is absolute:
+- Your entire response must be ONE JSON object and nothing else.
+- Do NOT restate the task. Do NOT summarise the inputs. Do NOT explain yourself.
+- Do NOT wrap it in markdown fences.
+- The first character you output must be an opening brace, the last a closing brace.
 
 Return ONLY valid JSON matching this schema, no other text:
 {{"band": "...", "headline_en": "...", "headline_bn": "...",

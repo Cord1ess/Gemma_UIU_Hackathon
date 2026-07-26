@@ -36,6 +36,7 @@ export async function screen({ image, symptoms, record, patient }, onStage) {
   const dec = new TextDecoder();
   let buf = '';
   let result = null;
+  let serverError = null;
 
   while (true) {
     const { done, value } = await reader.read();
@@ -45,13 +46,18 @@ export async function screen({ image, symptoms, record, patient }, onStage) {
     buf = lines.pop() ?? '';
     for (const line of lines) {
       if (!line.trim()) continue;
-      const evt = JSON.parse(line);
+      let evt;
+      try {
+        evt = JSON.parse(line);
+      } catch {
+        continue; // a malformed line must not kill the whole run
+      }
       if (evt.result) result = evt.result;
-      else if (evt.error) throw new Error(evt.error);
+      else if (evt.error) serverError = evt.error;
       else onStage?.(evt);
     }
   }
-  if (!result) throw new Error('No result returned');
+  if (!result) throw new Error(serverError || 'No result returned');
   return result;
 }
 
