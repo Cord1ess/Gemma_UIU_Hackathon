@@ -35,6 +35,8 @@ Identical pixels. Opposite decision. That gap is what the language model is for.
 
 ---
 
+[![Project Demo](https://img.youtube.com/vi/y_9XFZe_YXc/maxresdefault.jpg)](https://www.youtube.com/watch?v=y_9XFZe_YXc)
+
 ## Setup
 
 ### Prerequisites
