@@ -1,5 +1,7 @@
 # Nirnoy — Design System
 
+> **Hackathon document, kept as written.** Some routes and components described here were not built. See [Architecture](ARCHITECTURE.md) for the system as built.
+
 **Scope: today's 3-hour build only.** Roadmap design lives in [IDEA.md](IDEA.md). Build sequence in [IMPLEMENTATION.md](IMPLEMENTATION.md).
 
 Everything here is tagged **[v1]** (build it) or **[cut]** (specified so nobody re-invents it later, but not today).

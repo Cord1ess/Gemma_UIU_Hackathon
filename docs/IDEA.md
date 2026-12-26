@@ -1,6 +1,8 @@
 # Nirnoy (নির্ণয়)
 ### Point-of-Care Diagnostic Triage for Rural Bangladesh — Powered by Gemma
 
+> **Hackathon document, kept as written.** This is the original concept. Only the chest X-ray pathway was built. See [Architecture](ARCHITECTURE.md) for the system as built.
+
 **Track 3 — GenAI for Good** · Build with Gemma @Bangladesh Hybrid Hackathon '26
 *Name: "নির্ণয়" — determination, diagnosis. Alternates: Drishti (দৃষ্টি, sight), Chhaya (ছায়া, shadow — what TB leaves on a lung).*
 

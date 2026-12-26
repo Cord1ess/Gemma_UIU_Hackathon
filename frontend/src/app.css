@@ -1,4 +1,4 @@
-/* Nirnoy design tokens — see DESIGN.md §3.
+/* Nirnoy design tokens — see docs/DESIGN.md §3.
    Values from the pre-validated reference palette, unchanged.
    If you change a hex, re-run scripts/validate_palette.js against BOTH surfaces. */
 
@@ -79,7 +79,7 @@
   --accent: #3987e5;
 }
 
-/* Bangla needs taller lines and slightly larger optical size — DESIGN.md §6.2 */
+/* Bangla needs taller lines and slightly larger optical size — docs/DESIGN.md §6.2 */
 :root[lang='bn'] {
   --font-body: var(--font-bn);
   --lh-body: 1.75;

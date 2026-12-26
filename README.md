@@ -1,163 +1,267 @@
-# Nirnoy (নির্ণয়)
+<div align="center">
 
-**Point-of-care TB screening triage for rural Bangladesh.** Chest X-ray in, Bangla referral decision out, running entirely on a clinic laptop with no internet.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.webp">
+  <img src="docs/images/banner-light.webp" alt="Nirnoy: reads a chest X-ray together with the patient's history, and decides who needs a TB test first" width="100%">
+</picture>
 
-> **Screening support — not a diagnosis.** Chest radiography is a WHO *triage* test. Confirmation is bacteriological (sputum GeneXpert MTB/RIF). This tool decides who is sent for that test.
+<br><br>
 
-Bangladesh carries **3.6% of the world's TB burden**, incidence is stuck at **221 per 100,000**, and **44,000 people died of TB in 2023**. Rural clinics have X-ray machines. They do not have radiologists.
+**Tuberculosis screening support for rural clinics in Bangladesh, built on Google's Gemma.**<br>
+A chest X-ray and a short patient history go in. A clear next step comes out, in Bangla or English.
 
-- [IDEA.md](IDEA.md) — the concept and roadmap
-- [IMPLEMENTATION.md](IMPLEMENTATION.md) — build plan
-- [DESIGN.md](DESIGN.md) — design system
+![Gemma](https://img.shields.io/badge/Gemma_4-vision_and_reasoning-2a78d6?style=flat-square&logo=googlegemini&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-DenseNet--121-1d1d1f?style=flat-square&logo=pytorch&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.12-1d1d1f?style=flat-square&logo=fastapi&logoColor=white)
+![SvelteKit](https://img.shields.io/badge/SvelteKit-Svelte_5-1d1d1f?style=flat-square&logo=svelte&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-one_file-1d1d1f?style=flat-square&logo=sqlite&logoColor=white)
+![Status: complete](https://img.shields.io/badge/status-complete-16a34a?style=flat-square)
+
+[Demo](#demo) &nbsp;·&nbsp;
+[Same film, different answer](#same-film-different-answer) &nbsp;·&nbsp;
+[How it works](#how-it-works) &nbsp;·&nbsp;
+[Validation](#validation) &nbsp;·&nbsp;
+[Run it](#run-it) &nbsp;·&nbsp;
+[Docs](docs/README.md)
+
+</div>
 
 ---
 
-## How Gemma is used
+Many rural clinics in Bangladesh have an X-ray machine but no radiologist, and the test that
+confirms TB is rationed. Someone still has to decide who gets tested. **Nirnoy** (নির্ণয়,
+"determination") helps with that decision.
 
-Not as a narrator for a classifier. Three readers feed one reasoning step:
+It was built in July 2026 for the **Build with Gemma @Bangladesh Hybrid Hackathon '26**, in the
+*GenAI for Good* track. The project is complete and kept here as an archive.
 
-| | Reader | What it does |
+> [!IMPORTANT]
+> Nirnoy is a hackathon prototype for screening support. It does not diagnose, it has not been
+> clinically validated, and only a laboratory test can confirm tuberculosis.
+
+## Demo
+
+<div align="center">
+
+<a href="https://www.youtube.com/watch?v=y_9XFZe_YXc">
+  <img src="docs/images/demo-video.jpg" alt="Presenting Nirnoy while it analyses a chest X-ray, with the interface in Bangla" width="860">
+</a>
+
+**[▶ Watch the final pitch on YouTube](https://www.youtube.com/watch?v=y_9XFZe_YXc)**
+
+</div>
+
+## What it does
+
+- **Reads the film twice.** A radiology model and Gemma look at it separately, and disagreement is shown, not hidden.
+- **Weighs the patient's history.** Past TB treatment, diabetes, HIV or a TB patient at home can change the outcome.
+- **Gives an action, not a score.** Four levels, each marked by a colour, a shape and words.
+- **Explains itself.** It lists the findings, the history that mattered and the other possible causes.
+- **Works in Bangla first.** English is one tap away, and the referral slip prints clearly in black and white.
+- **Always answers.** If Gemma can't be reached, simple rules take over and the screen says so.
+
+| Level | Meaning | Next step |
 |---|---|---|
-| **A** | TorchXRayVision DenseNet-121 | 18 radiological findings with probabilities. **No TB label** — it reports findings, not diagnoses |
-| **B** | Gemma vision | Independent visual read of the same film, blind to Reader A |
-| **C** | Patient record | History, comorbidity, prior treatment — **a classifier cannot read this** |
+| 🔺 **Refer now** | The pattern suggests TB | Sputum GeneXpert test today |
+| 🟡 **Review** | Something is abnormal, but not clearly TB | A clinician looks at it |
+| 🟢 **Low concern** | Nothing significant, or explained by history | Routine care |
+| ➖ **Insufficient** | The film can't be read, or too little is known | Repeat the X-ray or complete the history |
 
-**Gemma synthesises all three** into a triage band, a differential, and a Bangla referral. Delete Gemma and you do not lose the prose — you lose the entire clinical layer.
+<div align="center">
+<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/screening-dark.webp">
+  <img src="docs/images/screening-light.webp" alt="The screening page: patient details and X-ray on the left, live progress and the result on the right" width="900">
+</picture>
+<br>
+<sub>The screening page. Each step reports its progress live.</sub>
+</div>
 
-### The case that proves it
+> [!NOTE]
+> The screenshots on this page were taken with Gemma switched off, so they show the rule-based mode
+> and its yellow notice. The demo video shows the app running with Gemma. All patients are made up.
 
-| | Film | Record | Result |
-|---|---|---|---|
-| 1 | Upper-lobe fibrosis, volume loss | *(none)* | 🔴 **REFER NOW** |
-| 2 | **Same film** | TB treated 2019, course completed, asymptomatic | 🟢 **LOW CONCERN** — post-treatment scarring |
+## Same film, different answer
 
-Identical pixels. Opposite decision. That gap is what the language model is for.
+An image model sees only the image. These two results come from the **same X-ray** with the same 18
+scores. The only difference is one line of history.
 
----
+<table>
+  <tr>
+    <th width="50%">No history given</th>
+    <th width="50%">Treated for TB before, full course completed</th>
+  </tr>
+  <tr>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/record-none-dark.webp">
+        <img src="docs/images/record-none-light.webp" alt="Result without history: Refer now">
+      </picture>
+    </td>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/record-treated-dark.webp">
+        <img src="docs/images/record-treated-light.webp" alt="Result with completed TB treatment: Low concern">
+      </picture>
+    </td>
+  </tr>
+</table>
 
-[![Project Demo](https://img.youtube.com/vi/y_9XFZe_YXc/maxresdefault.jpg)](https://www.youtube.com/watch?v=y_9XFZe_YXc)
+Healed TB leaves scars that can look like active disease. Without the history, this patient would be
+sent for a scarce test. The results above come from the rule-based mode; Gemma is given the same
+scarring rule and weighs it against its own reading of the film.
 
-## Setup
+## More screens
 
-### Prerequisites
-- Node.js 20+ · Python 3.12 + [uv](https://docs.astral.sh/uv/)
-- A [Google AI Studio](https://aistudio.google.com/apikey) key (free tier), **or** Ollama for fully local operation
+<table>
+  <tr>
+    <th width="50%">Bangla interface</th>
+    <th width="50%">Printed referral slip</th>
+  </tr>
+  <tr>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/bangla-dark.webp">
+        <img src="docs/images/bangla-light.webp" alt="A result shown in Bangla">
+      </picture>
+    </td>
+    <td valign="top"><img src="docs/images/referral-slip.webp" alt="The printed slip with the result, next step, reasons and a signature line"></td>
+  </tr>
+</table>
 
-### Backend
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/surveillance-dark.webp">
+  <img src="docs/images/surveillance-light.webp" alt="Surveillance page: screenings by level and referrals by union" width="900">
+</picture>
+<br>
+<sub>The surveillance page shows where referrals are clustering. This is demo data from the sample films.</sub>
+</div>
+
+## How it works
+
+```mermaid
+flowchart LR
+    X["Chest X-ray"] --> A["<b>Reader A</b><br>DenseNet-121<br>18 findings"]
+    X --> B["<b>Reader B</b><br>Gemma vision<br>describes the film"]
+    H["Symptoms and<br>patient history"] --> G
+    A --> G["<b>Gemma</b><br>weighs all three"]
+    B --> G
+    G --> R["Level, reasons<br>and next step"]
+    A -.-> F["Rule-based fallback"]
+    H -.-> F
+    F -. "if Gemma fails" .-> R
+    R --> S["Screen, printed slip,<br>anonymous statistics"]
+```
+
+1. **Reader A** scores the film for 18 findings such as consolidation, nodules and effusion. It has no "tuberculosis" label, so it reports what it sees and nothing more.
+2. **Reader B** is Gemma looking at the same film. It never sees Reader A's scores.
+3. **Gemma combines** both readings with the symptoms and history, then writes the result in both languages.
+4. **Every field is checked** before it reaches the screen, so a malformed reply can't produce a blank or misleading page.
+
+The [architecture guide](docs/ARCHITECTURE.md) covers the result format, fallback rules, API and settings.
+
+### Built with
+
+| Part | Technology |
+|---|---|
+| Interface | SvelteKit and Svelte 5, plain CSS, light and dark themes |
+| Server | Python 3.12, FastAPI, live progress over streamed JSON |
+| Reader A | [TorchXRayVision](https://github.com/mlmed/torchxrayvision) `densenet121-res224-all` on PyTorch |
+| Gemma | Google AI Studio, OpenRouter, or local models through Ollama |
+| Storage | SQLite, with a clinic reference and no field for names |
+
+## Validation
+
+Only Reader A was measured, on the 28 sample films in this repository. The results are mixed, and
+they show why the image model isn't trusted alone.
+
+| Test | Result |
+|---|---|
+| **Films with known findings** (8, Indiana collection) | Effusion scored 0.97 and nodule 0.89 on matching films. The two normal films peaked at 0.27 and 0.23 |
+| **TB and normal films** (10 each) | **No separation.** The TB group averaged 0.375 and the normal group 0.426, the wrong way round |
+
+The two groups in the second test come from different sources with different image formats and
+brightness, so the comparison mostly reflects that difference. Both tests can be repeated with
+[`check_samples.py`](backend/check_samples.py) and [`check_labelled.py`](backend/check_labelled.py).
+The [notebook](notebooks/nirnoy-gemma-tb-triage.ipynb) walks through the whole pipeline step by step.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 20 or later, Python 3.12 with [uv](https://docs.astral.sh/uv/),
+and a free [Google AI Studio key](https://aistudio.google.com/apikey). The commands are for PowerShell.
+
+**1. Server**
 
 ```powershell
 cd backend
 uv venv --python 3.12
-uv pip install -r requirements.txt      # includes torch — several GB
-copy .env.example .env                  # then add your API key
+uv pip install -r requirements.txt     # includes PyTorch, a large download
+copy .env.example .env                 # then add your key to .env
 .\.venv\Scripts\python.exe -m uvicorn main:app --port 8000
 ```
 
-Or from the repo root: `.\start-backend.ps1`
-
-Check it: <http://127.0.0.1:8000/api/health>
-
-```json
-{ "ok": true, "vision_model": "gemma-4-31b-it",
-  "synth_model": "gemma-4-26b-a4b-it", "txrv": true }
-```
-
-> **`NIRNOY_MAX_TOKENS` matters more than it looks.** Gemma 4 reasons at length
-> before answering. Below ~4000 it is truncated mid-thought and never emits the
-> JSON, so the rule-based fallback takes over. 6000 is the speed/reliability
-> balance we settled on.
-
-### Fully local (no internet)
-
-```powershell
-ollama pull hf.co/unsloth/medgemma-4b-it-GGUF:Q4_K_M   # medical vision
-ollama pull gemma3:4b                                   # synthesis + Bangla
-# then set NIRNOY_PROVIDER=ollama in .env
-```
-
-### Frontend
+**2. Interface**, in a second terminal
 
 ```powershell
 cd frontend
 npm install
-npm run dev        # http://localhost:5173, proxies /api to :8000
+npm run dev
 ```
 
-Or from the repo root: `.\start-frontend.ps1`
+Open <http://localhost:5173> and try a film from [`assets/samples`](assets/samples). After the first
+setup, `start-backend.ps1` and `start-frontend.ps1` start both parts.
 
----
+<details>
+<summary><b>Run without internet, using Ollama</b></summary>
+<br>
 
-## Architecture
-
-```
-📷 chest X-ray
-      ↓
- ┌────────────────┬─────────────────┬──────────────┐
- │ TorchXRayVision │  Gemma vision   │   Patient    │
- │ 18 findings     │  independent    │   record     │
- └────────┬────────┴────────┬────────┴──────┬───────┘
-          └────────┬────────┴───────────────┘
-                   ↓
-          GEMMA SYNTHESIS
-                   ↓
-   band · differential · concordance ·
-   record modifiers · Bangla referral slip
+```powershell
+ollama pull hf.co/unsloth/medgemma-4b-it-GGUF:Q4_K_M   # reads the film
+ollama pull gemma3:4b                                  # reasoning and Bangla
 ```
 
-| Layer | Choice |
-|---|---|
-| Frontend | SvelteKit (static), zero runtime deps, plain CSS, Bangla-first bilingual, light/dark |
-| Backend | FastAPI, NDJSON streaming so the UI narrates each pipeline stage live |
-| Database | SQLite — one file, **no patient names**, clinic reference only |
-| Reader A | TorchXRayVision `densenet121-res224-all` |
-| Gemma | Switchable provider — Google API or local Ollama, separate model per reader |
+In `backend/.env`, comment out the Google provider and model lines, then uncomment the three Ollama
+lines at the bottom. Reader A downloads its weights on first use, so run one screening while online.
 
-## It always returns a result
+</details>
 
-A clinician must never be left with a spinner and an error. Every failure path
-degrades to something renderable:
+<details>
+<summary><b>What is where</b></summary>
+<br>
 
-| Failure | Behaviour |
-|---|---|
-| Reader A unavailable | Gemma reads the film alone |
-| Reader B unavailable | Reader A's findings carry the result |
-| Synthesis fails or returns unparseable output | **Deterministic rule-based triage** (`fallback.py`) from findings + record rules |
-| Unreadable image | `INSUFFICIENT` result, not an error page |
-| Database write fails | Result is still returned |
-| Malformed stream line | Skipped, run continues |
+```
+backend/            the server
+  main.py             API and screening pipeline
+  gemma.py            Gemma through Google, OpenRouter or Ollama
+  prompts.py          instructions given to Gemma
+  fallback.py         rule-based result when Gemma is unavailable
+  db.py               SQLite storage
+  specialists/        Reader A
+  check_*.py          the two validation scripts
+frontend/src/       the interface
+  routes/             screening, patients, surveillance
+  lib/components/     result panel, chart, progress, printed slip
+  lib/locales/        Bangla and English text
+notebooks/          the pipeline as a runnable notebook
+assets/samples/     28 sample films
+docs/               architecture, original plans, images
+```
 
-Every field is sanitised before it reaches the UI, and degraded results say so
-in both languages rather than passing themselves off as a full reading.
+</details>
 
-## Validation
+## Known limits
 
-Reader A was checked against two sources, and we report both outcomes.
+- It has not been tested on films from Bangladesh or reviewed by a radiologist.
+- Gemma's own accuracy was not measured. Its answers can be wrong or vary between runs.
+- With the default setup, films are sent to Google's API. They stay on the computer only with Ollama.
+- The patient's age is saved but never sent to Gemma, so its instruction about patients over 60 has no effect.
+- The printed slip doesn't show when a result came from the fallback rules. The screen does.
+- The Patients page always shows an empty list because of a bug in how it loads. Records are still saved and appear in the surveillance page.
 
-**Indiana chest X-ray collection — discriminates well.** Effusion 0.97 and
-Nodule 0.89 on labelled abnormals; normal films peak at 0.23–0.27.
+## Documentation
 
-**A second labelled TB/Normal set — no separation** (−0.051, the wrong
-direction). Histogram equalisation and CLAHE both failed to rescue it. The two
-classes came from different sources (mode `L`, mean ~150 vs RGB, mean ~110), so
-this is cross-dataset domain shift.
-
-We report this rather than hide it, and it is precisely why the system does not
-rely on a classifier alone. **Reader A has no tuberculosis label and is not a TB
-detector** — it is an instrument. TB suspicion comes from findings *plus history*
-*plus* Gemma's reasoning. Reproduce with `check_samples.py` and `check_labelled.py`.
-
----
-
-## Limitations
-
-Stated first, not last.
-
-- **Not clinical-grade.** Google states this of MedGemma directly; it is true here
-- **Not validated on Bangladeshi films.** The DenseNet is trained on NIH/CheXpert/MIMIC data
-- **Screening only.** No output of this system confirms tuberculosis
-- Reader A has no TB label by design — TB suspicion is inferred from findings plus history
-- Sample scenarios are illustrative, not a clinical evaluation
-
-## Roadmap
-
-Chest X-ray is modality #1 of a platform. Adding one is a registry entry, not a rewrite — see [IDEA.md §7](IDEA.md): CBC report → dengue triage, sputum smear → AFB (closes the TB loop), blood smear → malaria, skin lesion → arsenicosis, fundus → diabetic retinopathy.
+[Architecture](docs/ARCHITECTURE.md) &nbsp;·&nbsp;
+[Original idea and sources](docs/IDEA.md) &nbsp;·&nbsp;
+[Hackathon build plan](docs/IMPLEMENTATION.md) &nbsp;·&nbsp;
+[Design system](docs/DESIGN.md)

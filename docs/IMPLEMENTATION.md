@@ -1,5 +1,7 @@
 # Nirnoy — Implementation Plan
 
+> **Hackathon document, kept as written.** This plan assumed a Streamlit app with a modality registry. The project shipped as SvelteKit and FastAPI, for chest X-rays only. See [Architecture](ARCHITECTURE.md) for the system as built.
+
 **Window: 3 hours. Team: 3–4.**
 Read [IDEA.md](IDEA.md) for the concept. This document is the build.
 

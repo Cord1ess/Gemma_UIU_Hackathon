@@ -34,7 +34,7 @@
 
 <style>
   /* Tinted surface + saturated small marks. Never a large filled block —
-     see DESIGN.md §7: this is what keeps --warning legible on light. */
+     see docs/DESIGN.md §7: this is what keeps --warning legible on light. */
   .band {
     display: flex;
     align-items: center;
